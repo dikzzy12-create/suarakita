@@ -5,29 +5,49 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SuaraKita</title>
 <style>
-:root{color-scheme:light dark;--bg:#eef3f1;--fg:#10261f;--box:#fff;--ac:#0b7a63}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1b18;--fg:#e4f0ec;--box:#182a25;--ac:#3cc7a4}}
-body{margin:0;padding:40px 16px;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
-textarea,select,input,button{width:100%;box-sizing:border-box;margin:6px 0;padding:12px;font:inherit;border:1px solid var(--ac);border-radius:8px;background:var(--box);color:var(--fg)}
-button{background:var(--ac);color:var(--bg);font-weight:600}
+:root{color-scheme:light dark;--bg:#f1effa;--fg:#1c1838;--box:#fff;--in:#f6f5fd;--ac:#5b3fd9;--line:#d9d4f2}
+@media(prefers-color-scheme:dark){:root{--bg:#121026;--fg:#eceaff;--box:#1d1a3a;--in:#282449;--ac:#a28cff;--line:#38336a}}
+*{box-sizing:border-box}
+body{margin:0;padding:0 14px 130px;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
+header{margin:0 -14px 16px;padding:52px 20px 24px;background:linear-gradient(135deg,#3b22a8,#8a3fc4 60%,#d94f8c);color:#fff;border-radius:0 0 28px 28px}
+h1{margin:0;font-size:2rem}header p{margin:4px 0 14px}
+.wave{display:flex;align-items:center;gap:4px;height:36px}
+.wave i{flex:1;height:calc(var(--h)*1%);background:#fff;border-radius:4px;opacity:.75}
+details,fieldset{background:var(--box);border:1px solid var(--line);border-radius:18px;margin:0 0 14px;padding:12px 14px}
+fieldset{border-left:6px solid var(--c,#5b3fd9)}
+fieldset:nth-child(4n+2){--c:#d94f8c}fieldset:nth-child(4n+3){--c:#0f9d8a}fieldset:nth-child(4n){--c:#d98a1f}
+legend{background:var(--c);color:#fff;border-radius:20px;padding:3px 14px;font-weight:700}
+textarea,select,input,button{width:100%;margin:6px 0;padding:12px;font:inherit;border:1px solid var(--line);border-radius:12px;background:var(--in);color:var(--fg)}
+button{font-weight:600}
 .row{display:flex;gap:8px}
+#tags{flex-wrap:nowrap!important;overflow-x:auto}#tags button{flex:none;border-radius:20px}
+#add{border:2px dashed var(--ac);background:none;color:var(--ac)}
+#go{position:fixed;left:14px;right:14px;bottom:14px;width:auto;padding:16px;border:0;background:linear-gradient(90deg,#4a2fc4,#b5479f);color:#fff;font-size:1.1rem;box-shadow:0 6px 20px #0006}
+#dl,#save{background:var(--ac);color:var(--bg)}
 audio{width:100%}
 </style>
 </head>
 <body>
-<h1>SuaraKita</h1>
+<header><h1>SuaraKita</h1><p>Voiceover dan dialog dengan banyak suara</p><div class="wave" aria-hidden="true"><i style="--h:25"></i><i style="--h:45"></i><i style="--h:70"></i><i style="--h:40"></i><i style="--h:90"></i><i style="--h:60"></i><i style="--h:100"></i><i style="--h:50"></i><i style="--h:75"></i><i style="--h:35"></i><i style="--h:85"></i><i style="--h:55"></i><i style="--h:30"></i><i style="--h:65"></i><i style="--h:45"></i><i style="--h:25"></i></div></header>
 <details><summary>Pengaturan API key</summary>
 <p>Buka aistudio.google.com, pilih “Get API key”, buat key, lalu tempel di sini.</p>
 <input id="key" type="password" placeholder="API key Google AI Studio">
 </details>
-<div class="row"><select id="mode"><option value="vo">Voiceover</option><option value="dialog">Dialog</option></select>
-<select id="emo"><option value="">Netral</option><option value="cheerful">Senang</option><option value="sad">Sedih</option><option value="angry">Marah</option><option value="excited">Bersemangat</option><option value="calm">Tenang</option><option value="whispered">Berbisik</option></select></div>
-<textarea id="text" rows="9"></textarea>
-<div id="voices"></div>
+<fieldset><legend>Kuota hari ini</legend>
+<select id="model" aria-label="Model suara"><option value="gemini-3.8-flash-tts">Flash (kualitas utama)</option><option value="gemini-3.8-flash-lite-tts">Flash-Lite (cadangan)</option></select>
+<div id="chars" style="font-size:2rem;font-weight:700"></div>
+<small>Sisa permintaan hari ini (perkiraan dari HP ini)</small>
+<div id="quota" role="status"></div>
+<input id="limit" type="number" min="1" inputmode="numeric" placeholder="Batas harian dari AI Studio (menu Rate limit)">
+</fieldset>
+<div id="blocks"></div>
+<button id="add" type="button">+ Tambah blok</button>
+<div id="tags" class="row" style="flex-wrap:wrap"></div>
 <button id="go">Buat suara</button>
 <p id="status" role="status"></p>
-<audio id="player" controls hidden></audio>
-<button id="save" hidden>Simpan atau bagikan audio</button>
+<audio id="player" controls controlslist="nodownload" hidden></audio>
+<button id="dl" type="button">⬇ Download audio</button>
+<button id="save" hidden>Bagikan audio</button>
 <script>
 const $=id=>document.getElementById(id);
 const V={Kore:'wanita, tegas',Zephyr:'wanita, cerah',Leda:'wanita, muda',Aoede:'wanita, ringan',Callirrhoe:'wanita, santai',Autonoe:'wanita, cerah',Despina:'wanita, halus',Erinome:'wanita, jernih',Laomedeia:'wanita, ceria',Achernar:'wanita, lembut',Gacrux:'wanita, dewasa',Pulcherrima:'wanita, lugas',Vindemiatrix:'wanita, kalem',Sulafat:'wanita, hangat',Puck:'pria, ceria',Charon:'pria, informatif',Fenrir:'pria, bersemangat',Orus:'pria, tegas',Enceladus:'pria, berdesah',Iapetus:'pria, jernih',Umbriel:'pria, santai',Algieba:'pria, halus',Algenib:'pria, serak',Rasalgethi:'pria, informatif',Alnilam:'pria, mantap',Schedar:'pria, datar',Achird:'pria, ramah',Zubenelgenubi:'pria, kasual',Sadachbia:'pria, hidup',Sadaltager:'pria, berwawasan'};
@@ -36,31 +56,99 @@ let wavB64='';
 try{$('key').value=localStorage.getItem('key')||''}catch(e){}
 $('key').onchange=()=>{try{localStorage.setItem('key',$('key').value.trim())}catch(e){}};
 
-function lines(){
-  const all=$('text').value.split('\n').map(s=>s.trim()).filter(Boolean);
-  if($('mode').value==='vo') return all.length?[{who:'Narator',text:all.join('\n')}]:[];
-  return all.map(l=>{const m=l.match(/^([^:\[\]]{1,30}):\s*(.+)$/);return m?{who:m[1].trim(),text:m[2]}:{who:'Narator',text:l}});
+const EMO={netral:'',senang:'cheerful',sedih:'sad',marah:'angry',semangat:'excited',tenang:'calm',berbisik:'whispered',takut:'fearful',serius:'serious'};
+const SFX={'jeda':'<short pause>','jeda pendek':'<short pause>','jeda panjang':'<long pause>',tertawa:'<laugh>','hela napas':'<sigh>',batuk:'<cough>','napas':'<breath>'};
+for(const t of [...Object.keys(EMO),'jeda','jeda panjang','jeda 2','tertawa','hela napas']){
+  const b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='width:auto;padding:8px';
+  b.onclick=()=>{const a=focused||$('blocks').querySelector('textarea');a.setRangeText('['+t+'] ',a.selectionStart,a.selectionEnd,'end');a.focus();save()};
+  $('tags').append(b);
 }
-function drawVoices(){
-  const old={};document.querySelectorAll('#voices select').forEach(s=>old[s.dataset.who]=s.value);
-  $('voices').textContent='';
-  const names=$('mode').value==='vo'?['Narator']:[...new Set(lines().map(l=>l.who))];
-  names.forEach((n,i)=>{
-    const label=document.createElement('label'),s=document.createElement('select');
-    label.textContent='Suara '+n;s.dataset.who=n;
-    for(const k in V) s.add(new Option(k+' ('+V[k]+')',k));
-    s.value=old[n]||Object.keys(V)[[0,14,1,15][i%4]];
-    label.append(s);$('voices').append(label);
+let focused;
+const blocks=()=>[...$('blocks').children];
+function save(){try{localStorage.setItem('blocks',JSON.stringify(blocks().map(b=>['select','select+select','textarea','input'].map(q=>b.querySelector(q).value))))}catch(e){}}
+function addBlock(data){
+  const b=document.createElement('fieldset');
+  b.innerHTML='<legend></legend><select aria-label="Suara"></select><select aria-label="Emosi"></select><input aria-label="Gaya bicara" placeholder="Gaya bicara, mis. santai seperti ngobrol"><textarea rows="4" placeholder="Tulis naskah blok ini"></textarea><div class="row"><button type="button">Naikkan</button><button type="button">Hapus</button></div>';
+  const [voice,emo]=b.querySelectorAll('select'),text=b.querySelector('textarea'),[up,del]=b.querySelectorAll('button');
+  for(const k in V) voice.add(new Option(k+' ('+V[k]+')',k));
+  for(const k in EMO) emo.add(new Option('Emosi: '+k,EMO[k]));
+  voice.value=data?.[0]||Object.keys(V)[[0,14,1,15][blocks().length%4]];
+  emo.value=data?.[1]||'';text.value=data?.[2]||'';b.querySelector('input').value=data?.[3]||'';
+  text.onfocus=()=>focused=text;
+  up.onclick=()=>{b.previousElementSibling?.before(b);number()};
+  del.onclick=()=>{if(blocks().length>1&&(!text.value.trim()||del.dataset.ok)){b.remove();number()}else if(blocks().length>1){del.dataset.ok=1;del.textContent='Ketuk lagi untuk hapus'}};
+  $('blocks').append(b);number();
+}
+function number(){blocks().forEach((b,i)=>b.querySelector('legend').textContent='Blok '+(i+1));save()}
+$('blocks').oninput=save;$('blocks').onchange=save;
+$('add').onclick=()=>addBlock();
+let saved;try{saved=JSON.parse(localStorage.getItem('blocks'))}catch(e){}
+(saved?.length?saved:[null]).forEach(addBlock);
+// pecah satu baris menjadi potongan suara dan hening
+function parse(line,style){
+  const out=[];let text='';
+  const flush=()=>{if(text.replace(/<[^>]+>/g,'').trim()) {out.push({text:text.trim(),style});text=''}};
+  line.split(/(\[[^\]]*\])/).forEach(p=>{
+    const m=p.match(/^\[(.*)\]$/);
+    if(!m){text+=p;return}
+    const t=m[1].trim().toLowerCase(),sec=t.match(/^jeda\s*([\d.,]+)/);
+    if(sec){flush();out.push({silence:Math.min(parseFloat(sec[1].replace(',','.'))||0,10)})}
+    else if(t in EMO){flush();style=EMO[t]}
+    else if(t in SFX){text+=' '+SFX[t]+' '}
+    else throw Error('Tag ['+t+'] tidak dikenal.');
   });
+  flush();return out;
 }
-function hint(){$('text').placeholder=$('mode').value==='vo'?'Halo semuanya! [jeda 1] Selamat datang.':'Ani: (cheerful) Hai, apa kabar?\nBudi: (sad) Kurang baik. [jeda 1] Aku capek.';drawVoices()}
-$('mode').onchange=hint;$('text').oninput=drawVoices;hint();
-
+const cache=new Map();
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function getAudio(text,voice,style){
+  const k=JSON.stringify([$('model').value,text,voice,style]);
+  if(cache.has(k)) return cache.get(k);
+  for(let n=0;;n++){
+    try{const a=await tts(text,voice,style);cache.set(k,a);return a}
+    catch(e){
+      if(n>=2||!e.message.startsWith('Batas')) throw e;
+      $('status').textContent='Menunggu batas per menit, 30 detik…';await wait(30000);
+    }
+  }
+}
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+let used={d:today(),n:0};
+const key=k=>k+($('model').selectedIndex?'-lite':'');
+function load(){
+  used={d:today(),n:0};$('limit').value='';
+  try{used=JSON.parse(localStorage.getItem(key('used')))||used;$('limit').value=localStorage.getItem(key('limit'))||''}catch(e){}
+}
+try{$('model').value=localStorage.getItem('model')||$('model').value}catch(e){}
+load();
+$('model').onchange=()=>{try{localStorage.setItem('model',$('model').value)}catch(e){}load();chars()};
+function quota(add=0){
+  if(used.d!==today()) used={d:today(),n:0};
+  used.n+=add;try{localStorage.setItem(key('used'),JSON.stringify(used))}catch(e){}
+}
+// angka besar = sisa permintaan harian menurut batas yang diisi pengguna
+function chars(){
+  if(used.d!==today()) used={d:today(),n:0};
+  const max=+$('limit').value;
+  $('chars').textContent=max?Math.max(max-used.n,0)+' / '+max:'– / –';
+  $('chars').style.color=max&&used.n>=max?'#e5484d':'';
+  let need=0;
+  for(const b of blocks()){
+    const [v,e]=b.querySelectorAll('select');
+    try{for(const p of parse(b.querySelector('textarea').value.trim(),e.value)) if(p.text&&!cache.has(JSON.stringify([$('model').value,p.text,v.value,styleFor(p.style,b.querySelector('input').value)]))) need++}catch(x){}
+  }
+  $('quota').textContent=max?'Naskah ini butuh '+need+' permintaan.':'Isi batas harian (RPD) di bawah. Naskah ini butuh '+need+' permintaan.';
+}
+$('limit').oninput=()=>{try{localStorage.setItem(key('limit'),$('limit').value)}catch(e){}chars()};
+chars();setInterval(chars,60000);
+// gaya dasar agar tidak terdengar seperti membaca
+const styleFor=(emo,custom)=>[emo,custom.trim()||'natural, relaxed, conversational, like a real person talking, not reading'].filter(Boolean).join(', ');
 async function tts(text,voice,style){
   const part={text};if(style) part.speech_metadata={style};
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent',{method:'POST',
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+$('model').value+':generateContent',{method:'POST',
     headers:{'Content-Type':'application/json','x-goog-api-key':$('key').value.trim()},
     body:JSON.stringify({contents:[{role:'user',parts:[part]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice}}}})});
+  if(r.ok){quota(1);chars()}
   const j=await r.json();
   if(r.status===429) throw Error('Batas gratis tercapai. Tunggu sebentar lalu coba lagi.');
   if(!r.ok) throw Error(j.error?.message||'Permintaan gagal');
@@ -84,21 +172,16 @@ function wav(chunks){
   return out;
 }
 $('go').onclick=async()=>{
-  const list=lines();
+  const list=blocks().map(b=>{const [v,e]=b.querySelectorAll('select');return {voice:v.value,style:e.value,base:b.querySelector('input').value,text:b.querySelector('textarea').value.trim()}}).filter(l=>l.text);
   if(!$('key').value.trim()) return $('status').textContent='Isi API key di Pengaturan dulu.';
   if(!list.length) return $('status').textContent='Tulis naskah dulu.';
-  $('go').disabled=true;
+  $('go').disabled=$('model').disabled=true;
   try{
     const chunks=[];
     for(const [i,l] of list.entries()){
       $('status').textContent=`Membuat bagian ${i+1} dari ${list.length}…`;
-      const voice=[...document.querySelectorAll('#voices select')].find(s=>s.dataset.who===l.who).value;
-      let style=$('emo').value,text=l.text;
-      const m=text.match(/^\(([^)]+)\)\s*/);if(m){style=m[1];text=text.slice(m[0].length)}
-      const pieces=text.split(/\[jeda\s*([\d.,]+)\]/i);
-      for(let k=0;k<pieces.length;k++){
-        if(k%2) chunks.push(new Uint8Array(Math.round(Math.min(parseFloat(pieces[k].replace(',','.'))||0,10)*RATE)*2));
-        else if(pieces[k].trim()) chunks.push(await tts(pieces[k].trim(),voice,style));
+      for(const p of parse(l.text,l.style)){
+        chunks.push(p.text?await getAudio(p.text,l.voice,styleFor(p.style,l.base)):new Uint8Array(Math.round(p.silence*RATE)*2));
       }
       if(i<list.length-1) chunks.push(new Uint8Array(RATE*0.6));
     }
@@ -109,7 +192,18 @@ $('go').onclick=async()=>{
     $('player').hidden=$('save').hidden=false;
     $('status').textContent='Audio siap.';
   }catch(e){$('status').textContent=e.message}
-  $('go').disabled=false;
+  $('go').disabled=$('model').disabled=false;
+};
+$('dl').onclick=async()=>{
+  if(!wavB64) return $('status').textContent='Belum ada audio. Ketuk “Buat suara” dulu.';
+  const name='suarakita-'+Date.now()+'.wav',F=window.Capacitor?.Plugins?.Filesystem;
+  try{
+    if(F){
+      try{await F.requestPermissions()}catch(e){}
+      await F.writeFile({path:'SuaraKita/'+name,data:wavB64,directory:'DOCUMENTS',recursive:true});
+      $('status').textContent='Tersimpan di folder Documents/SuaraKita: '+name;
+    }else{const a=document.createElement('a');a.href=$('player').src;a.download=name;a.click()}
+  }catch(e){$('status').textContent='Gagal menyimpan: '+e.message+'. Coba “Bagikan audio”.'}
 };
 $('save').onclick=async()=>{
   const name='suarakita-'+Date.now()+'.wav',P=window.Capacitor?.Plugins;
